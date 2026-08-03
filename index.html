@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ศูนย์คุมงานโรงพิมพ์</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #111; color: #eee; min-height: 100vh; font-size: 14px; }
+#loginView { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px; }
+.login-card { background: #1e1e1e; border-radius: 16px; padding: 40px; width: 100%; max-width: 380px; border: 1px solid #2a2a2a; }
+.login-card h2 { color: #fff; margin-bottom: 6px; font-size: 1.3rem; }
+.login-card p { color: #888; margin-bottom: 24px; font-size: 0.85rem; }
+header { background: #1a1a1a; border-bottom: 1px solid #2a2a2a; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon { font-size: 1.8rem; }
+.logo-text .sub { font-size: 0.65rem; color: #888; letter-spacing: 2px; }
+.logo-text .main { font-size: 1rem; color: #60c0ff; font-weight: 600; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.user-chip { font-size: 0.8rem; color: #888; }
+.logout-btn { background: transparent; border: 1px solid #444; color: #aaa; cursor: pointer; font-size: 0.8rem; padding: 4px 12px; border-radius: 20px; }
+.logout-btn:hover { border-color: #f87171; color: #f87171; }
+nav { background: #1a1a1a; padding: 0 24px; display: flex; gap: 2px; border-bottom: 1px solid #2a2a2a; overflow-x: auto; }
+.nav-btn { padding: 12px 18px; background: transparent; border: none; color: #888; cursor: pointer; border-bottom: 2px solid transparent; font-size: 0.85rem; white-space: nowrap; transition: all 0.15s; }
+.nav-btn.active { color: #fff; border-bottom-color: #60c0ff; background: rgba(96,192,255,0.05); }
+.nav-btn:hover:not(.active) { color: #ccc; background: rgba(255,255,255,0.03); }
+.date-bar { display: flex; align-items: center; gap: 8px; padding: 14px 24px; flex-wrap: wrap; background: #161616; border-bottom: 1px solid #222; }
+.filter-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid #333; background: transparent; color: #888; cursor: pointer; font-size: 0.8rem; transition: all 0.15s; }
+.filter-btn.active { background: #60c0ff; color: #111; border-color: #60c0ff; font-weight: 600; }
+.filter-btn:hover:not(.active) { border-color: #555; color: #ccc; }
+.date-picker { padding: 6px 12px; border-radius: 20px; border: 1px solid #444; background: #1e1e1e; color: #60c0ff; font-size: 0.8rem; outline: none; cursor: pointer; }
+.content { padding: 20px 24px; }
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
+.stat-card { background: #1e1e1e; border-radius: 14px; padding: 18px 20px; border: 1px solid #2a2a2a; }
+.stat-card .label { font-size: 0.75rem; color: #888; margin-bottom: 8px; }
+.stat-card .value { font-size: 1.8rem; font-weight: 600; color: #fff; line-height: 1; }
+.stat-card .value.blue { color: #60c0ff; }
+.stat-card .value.green { color: #4ade80; }
+.stat-card .value.yellow { color: #facc15; }
+.stat-card .value.red { color: #f87171; }
+.stat-card .sub-text { font-size: 0.75rem; color: #555; margin-top: 6px; }
+.table-wrap { overflow-x: auto; }
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.section-header h3 { font-size: 0.95rem; color: #ddd; }
+.section-header a { font-size: 0.8rem; color: #60c0ff; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; min-width: 640px; }
+th { text-align: left; padding: 8px 12px; font-size: 0.75rem; color: #666; border-bottom: 1px solid #222; font-weight: 500; }
+td { padding: 10px 12px; font-size: 0.82rem; color: #ccc; border-bottom: 1px solid #1e1e1e; vertical-align: middle; }
+tr:hover td { background: rgba(255,255,255,0.02); }
+tr.due-soon td { background: rgba(250,204,21,0.04); }
+tr.overdue td { background: rgba(248,113,113,0.05); }
+.badge { padding: 3px 9px; border-radius: 20px; font-size: 0.72rem; font-weight: 500; white-space: nowrap; }
+.badge-pending { background: rgba(250,204,21,0.12); color: #facc15; }
+.badge-inprogress { background: rgba(96,192,255,0.12); color: #60c0ff; }
+.badge-done { background: rgba(74,222,128,0.12); color: #4ade80; }
+.badge-paid { background: rgba(74,222,128,0.12); color: #4ade80; }
+.badge-unpaid { background: rgba(248,113,113,0.12); color: #f87171; }
+.badge-open { background: rgba(248,113,113,0.12); color: #f87171; }
+.badge-resolved { background: rgba(74,222,128,0.12); color: #4ade80; }
+.badge-warn { background: rgba(250,204,21,0.15); color: #facc15; font-size: 0.7rem; }
+.badge-overdue { background: rgba(248,113,113,0.15); color: #f87171; font-size: 0.7rem; }
+.btn { padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.83rem; font-weight: 500; transition: all 0.15s; }
+.btn-primary { background: #60c0ff; color: #0a0a0a; }
+.btn-primary:hover { background: #45aff0; }
+.btn-ghost { background: transparent; color: #aaa; border: 1px solid #333; }
+.btn-ghost:hover { border-color: #555; color: #eee; }
+.btn-green { background: rgba(74,222,128,0.15); color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
+.btn-green:hover { background: rgba(74,222,128,0.25); }
+.btn-full { width: 100%; padding: 11px; }
+.action-btn { background: transparent; border: none; cursor: pointer; font-size: 0.75rem; padding: 3px 8px; border-radius: 6px; }
+.action-btn.edit { color: #60c0ff; }
+.action-btn.edit:hover { background: rgba(96,192,255,0.1); }
+.action-btn.del { color: #f87171; }
+.action-btn.del:hover { background: rgba(248,113,113,0.1); }
+.action-btn.resolve { color: #4ade80; }
+.action-btn.resolve:hover { background: rgba(74,222,128,0.1); }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 0.78rem; color: #888; margin-bottom: 5px; }
+.form-group label .req { color: #f87171; }
+.form-group input, .form-group select, .form-group textarea { width: 100%; padding: 9px 12px; background: #252525; border: 1px solid #333; border-radius: 8px; color: #eee; font-size: 0.83rem; outline: none; transition: border-color 0.15s; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #60c0ff; }
+.form-group input.error { border-color: #f87171; }
+.form-group select option { background: #252525; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; justify-content: center; align-items: center; z-index: 200; padding: 16px; }
+.modal { background: #1e1e1e; border-radius: 16px; padding: 24px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; border: 1px solid #2a2a2a; }
+.modal h3 { margin-bottom: 18px; color: #fff; font-size: 1rem; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+.section-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.stab { padding: 5px 12px; border-radius: 8px; border: 1px solid #333; background: transparent; color: #888; cursor: pointer; font-size: 0.78rem; transition: all 0.15s; }
+.stab.active { background: #252525; color: #fff; border-color: #60c0ff; }
+.stab:hover:not(.active) { border-color: #555; color: #ccc; }
+.alert { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 0.8rem; }
+.alert-err { background: rgba(248,113,113,0.1); color: #f87171; border: 1px solid rgba(248,113,113,0.3); }
+.alert-ok { background: rgba(74,222,128,0.1); color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
+.alert-warn { background: rgba(250,204,21,0.1); color: #facc15; border: 1px solid rgba(250,204,21,0.3); padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 0.82rem; }
+.empty { text-align: center; padding: 48px 0; color: #555; font-size: 0.85rem; }
+.empty .icon { font-size: 2rem; margin-bottom: 10px; }
+.cash-summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 20px; }
+.chart-section { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.chart-card { background: #1e1e1e; border-radius: 14px; padding: 18px 20px; border: 1px solid #2a2a2a; }
+.chart-card h4 { font-size: 0.8rem; color: #888; margin-bottom: 14px; }
+.chart-wrap { position: relative; height: 180px; display: flex; justify-content: center; }
+.chart-legend { margin-top: 12px; display: flex; flex-direction: column; gap: 5px; }
+.legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #aaa; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.legend-pct { margin-left: auto; color: #eee; font-weight: 500; }
+@media (max-width: 640px) { .chart-section { grid-template-columns: 1fr; } }
+.type-in { color: #4ade80; }
+.type-out { color: #f87171; }
+.reg-link { text-align: center; margin-top: 14px; font-size: 0.8rem; color: #666; }
+.reg-link button { background: transparent; border: none; color: #60c0ff; cursor: pointer; font-size: 0.8rem; text-decoration: underline; }
+.search-bar { display: flex; gap: 8px; align-items: center; }
+.search-input { padding: 7px 12px; background: #252525; border: 1px solid #333; border-radius: 8px; color: #eee; font-size: 0.82rem; outline: none; width: 200px; }
+.search-input:focus { border-color: #60c0ff; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+.auto-cash-note { font-size: 0.75rem; color: #4ade80; margin-top: 4px; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  .content { padding: 14px 16px; }
+  header { padding: 10px 16px; }
+  nav { padding: 0 16px; }
+  .date-bar { padding: 10px 16px; }
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cash-summary { grid-template-columns: 1fr; }
+  .form-row { grid-template-columns: 1fr; }
+  .stat-card .value { font-size: 1.4rem; }
+  .logo-text .sub { display: none; }
+  .search-input { width: 140px; }
+}
+</style>
+</head>
+<body>
+
+<div id="loginView">
+  <div class="login-card">
+    <h2>🖨️ ศูนย์คุมงานโรงพิมพ์</h2>
+    <p>กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
+    <div id="loginAlert"></div>
+    <div class="form-group">
+      <label>อีเมล</label>
+      <input type="email" id="loginEmail" placeholder="your@email.com" onkeyup="if(event.key==='Enter')login()">
+    </div>
+    <div class="form-group">
+      <label>รหัสผ่าน</label>
+      <input type="password" id="loginPass" placeholder="รหัสผ่าน" onkeyup="if(event.key==='Enter')login()">
+    </div>
+    <button class="btn btn-primary btn-full" onclick="login()">เข้าสู่ระบบ</button>
+    <div class="reg-link">ยังไม่มีบัญชี? <button onclick="showReg(true)">สมัครใช้งาน</button></div>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <header>
+    <div class="logo">
+      <span class="logo-icon">🖨️</span>
+      <div class="logo-text">
+        <div class="sub">PRINT SHOP · MANAGEMENT</div>
+        <div class="main">ศูนย์คุมงานโรงพิมพ์</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="user-chip" id="userEmailChip"></span>
+      <button class="logout-btn" onclick="doLogout()">ออกจากระบบ</button>
+    </div>
+  </header>
+  <nav>
+    <button class="nav-btn active" onclick="goTab('dashboard')">แดชบอร์ด</button>
+    <button class="nav-btn" onclick="goTab('orders')">ใบสั่งงาน</button>
+    <button class="nav-btn" onclick="goTab('cash')">เงินสด</button>
+    <button class="nav-btn" onclick="goTab('claims')">เคลม</button>
+    <button class="nav-btn" onclick="goTab('history')">ประวัติ</button>
+  </nav>
+
+  <!-- DASHBOARD -->
+  <div id="tabDashboard">
+    <div class="date-bar">
+      <button class="filter-btn active" id="fb-today" onclick="setFilter('today')">วันนี้</button>
+      <button class="filter-btn" id="fb-7days" onclick="setFilter('7days')">7 วันล่าสุด</button>
+      <button class="filter-btn" id="fb-month" onclick="setFilter('month')">เดือนนี้</button>
+      <input type="date" class="date-picker" id="customDatePicker" onchange="setFilter('custom',this.value)" title="เลือกวัน">
+    </div>
+    <div class="content">
+      <div id="dueSoonAlert"></div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="label" id="ds-jobLabel">งาน (วันนี้)</div><div class="value" id="ds-jobs">0</div></div>
+        <div class="stat-card"><div class="label" id="ds-revLabel">รายได้ (วันนี้)</div><div class="value blue" id="ds-revenue">฿0</div></div>
+        <div class="stat-card"><div class="label">ยอดมัดจำ</div><div class="value yellow" id="ds-deposit">฿0</div></div>
+        <div class="stat-card"><div class="label">อัตราเคลม</div><div class="value" id="ds-claim">0.0%</div></div>
+        <div class="stat-card"><div class="label">งานค้าง</div><div class="value yellow" id="ds-pending">0</div><div class="sub-text">ยังไม่เสร็จ</div></div>
+        <div class="stat-card"><div class="label">ยอดค้างชำระ</div><div class="value blue" id="ds-unpaid">฿0</div></div>
+      </div>
+      <!-- Source chart -->
+      <div class="chart-section">
+        <div class="chart-card">
+          <h4>📊 สัดส่วนช่องทางรับงาน (ทั้งหมด)</h4>
+          <div class="chart-wrap"><canvas id="sourceChart"></canvas></div>
+          <div class="chart-legend" id="sourceLegend"></div>
+        </div>
+        <div class="chart-card">
+          <h4>💰 สัดส่วนช่องทางชำระเงิน (ทั้งหมด)</h4>
+          <div class="chart-wrap"><canvas id="paymentChart"></canvas></div>
+          <div class="chart-legend" id="paymentLegend"></div>
+        </div>
+      </div>
+      <div class="section-header">
+        <h3 id="ds-listLabel">งานในช่วงนี้</h3>
+        <a onclick="goTab('orders')">ดูทั้งหมด →</a>
+      </div>
+      <div class="table-wrap" id="ds-list"><div class="empty"><div class="icon">📋</div>ไม่มีข้อมูล</div></div>
+    </div>
+  </div>
+
+  <!-- ORDERS -->
+  <div id="tabOrders" hidden>
+    <div class="content">
+      <div class="toolbar">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <h3 style="font-size:0.95rem;color:#ddd">ใบสั่งงาน</h3>
+          <div class="search-bar">
+            <input class="search-input" id="orderSearch" placeholder="🔍 ค้นหาชื่อลูกค้า / เลขที่..." oninput="renderOrders()">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" onclick="exportOrders()">📥 Export Excel</button>
+          <button class="btn btn-primary" onclick="openOrderModal()">+ เพิ่มใบสั่งงาน</button>
+        </div>
+      </div>
+      <div class="section-tabs">
+        <button class="stab active" onclick="filterOrder('all',this)">ทั้งหมด</button>
+        <button class="stab" onclick="filterOrder('pending',this)">ยังไม่เสร็จ</button>
+        <button class="stab" onclick="filterOrder('done',this)">เสร็จแล้ว</button>
+        <button class="stab" onclick="filterOrder('unpaid',this)">ค้างชำระ</button>
+        <button class="stab" onclick="filterOrder('duesoon',this)">⚠️ ใกล้กำหนดส่ง</button>
+      </div>
+      <div class="table-wrap" id="orderList"></div>
+    </div>
+  </div>
+
+  <!-- CASH -->
+  <div id="tabCash" hidden>
+    <div class="content">
+      <div class="toolbar">
+        <h3 style="font-size:0.95rem;color:#ddd">เงินสด</h3>
+        <button class="btn btn-primary" onclick="openCashModal()">+ บันทึกรายการ</button>
+      </div>
+      <div class="cash-summary">
+        <div class="stat-card"><div class="label">รายรับทั้งหมด</div><div class="value green" id="cash-in">฿0</div></div>
+        <div class="stat-card"><div class="label">รายจ่ายทั้งหมด</div><div class="value" style="color:#f87171" id="cash-out">฿0</div></div>
+        <div class="stat-card"><div class="label">คงเหลือสุทธิ</div><div class="value" id="cash-bal">฿0</div></div>
+      </div>
+      <div class="table-wrap" id="cashList"></div>
+    </div>
+  </div>
+
+  <!-- CLAIMS -->
+  <div id="tabClaims" hidden>
+    <div class="content">
+      <div class="toolbar">
+        <h3 style="font-size:0.95rem;color:#ddd">เคลม</h3>
+        <button class="btn btn-primary" onclick="openClaimModal()">+ บันทึกเคลม</button>
+      </div>
+      <div class="table-wrap" id="claimList"></div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="tabHistory" hidden>
+    <div class="content">
+      <div class="toolbar">
+        <h3 style="font-size:0.95rem;color:#ddd">ประวัติทั้งหมด</h3>
+        <button class="btn btn-ghost" onclick="exportHistory()">📥 Export Excel</button>
+      </div>
+      <div class="table-wrap" id="historyList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDER MODAL -->
+<div id="orderModal" class="overlay" hidden>
+  <div class="modal">
+    <h3 id="orderModalTitle">เพิ่มใบสั่งงาน</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>เลขที่ใบสั่งงาน <span class="req">*</span></label>
+        <input id="f-orderNo" placeholder="เช่น ORD-001">
+      </div>
+      <div class="form-group">
+        <label>ชื่อลูกค้า <span class="req">*</span></label>
+        <input id="f-customer" placeholder="ชื่อลูกค้า">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>รายละเอียดงาน</label>
+      <textarea id="f-desc" rows="2" placeholder="อธิบายงาน..."></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>ช่องทางการรับงาน</label>
+        <select id="f-source" onchange="onSourceChange()">
+          <option value="">— เลือก —</option>
+          <option value="facebook">📘 Facebook</option>
+          <option value="shopee">🛒 Shopee</option>
+          <option value="walkin">🏪 หน้าร้าน</option>
+          <option value="phone">📞 โทร</option>
+          <option value="lineoa">💬 Line OA</option>
+          <option value="linepersonal">💚 Line ส่วนตัว</option>
+          <option value="other">✏️ อื่นๆ</option>
+        </select>
+      </div>
+      <div class="form-group" id="sourceOtherWrap" hidden>
+        <label>ระบุช่องทาง</label>
+        <input id="f-sourceOther" placeholder="กรอกช่องทาง...">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>วันที่รับงาน</label><input type="date" id="f-date"></div>
+      <div class="form-group"><label>กำหนดส่ง</label><input type="date" id="f-due"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>ยอดเงินรวม (บาท)</label><input type="number" id="f-amount" placeholder="0" oninput="calcRemaining()"></div>
+      <div class="form-group">
+        <label>การชำระเงิน</label>
+        <select id="f-payment" onchange="onPaymentChange()">
+          <option value="unpaid">ยังไม่ชำระ</option>
+          <option value="deposit">มัดจำ</option>
+          <option value="paid">ชำระแล้ว</option>
+        </select>
+      </div>
+    </div>
+    <!-- Deposit fields (show when มัดจำ) -->
+    <div class="form-row" id="depositFields" hidden>
+      <div class="form-group">
+        <label>ยอดมัดจำ (บาท)</label>
+        <input type="number" id="f-deposit" placeholder="0" oninput="calcRemaining()">
+      </div>
+      <div class="form-group">
+        <label>ยอดคงเหลือ (บาท)</label>
+        <input type="number" id="f-remaining" placeholder="คำนวณอัตโนมัติ">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>ช่องทางชำระเงิน</label>
+        <select id="f-channel" onchange="onChannelChange()">
+          <option value="">— เลือก —</option>
+          <option value="cash">เงินสด</option>
+          <option value="transfer">โอนเงิน</option>
+          <option value="cheque">เช็ค</option>
+          <option value="other">อื่นๆ</option>
+        </select>
+        <div class="auto-cash-note" id="autoCashNote" hidden>✓ จะเพิ่มเข้ารายรับเงินสดอัตโนมัติ</div>
+      </div>
+    </div>
+    <div class="form-group"><label>หมายเหตุ</label><input id="f-note" placeholder="หมายเหตุเพิ่มเติม..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeOrderModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveOrder()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- CASH MODAL -->
+<div id="cashModal" class="overlay" hidden>
+  <div class="modal">
+    <h3>บันทึกรายการเงินสด</h3>
+    <div class="form-row">
+      <div class="form-group"><label>วันที่</label><input type="date" id="cf-date"></div>
+      <div class="form-group"><label>ประเภท</label>
+        <select id="cf-type">
+          <option value="income">รายรับ</option>
+          <option value="expense">รายจ่าย</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>จำนวนเงิน (บาท) <span class="req">*</span></label><input type="number" id="cf-amount" placeholder="0"></div>
+    <div class="form-group"><label>หมายเหตุ</label><input id="cf-note" placeholder="รายละเอียด..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeCashModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveCash()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLAIM MODAL -->
+<div id="claimModal" class="overlay" hidden>
+  <div class="modal">
+    <h3>บันทึกเคลม</h3>
+    <div class="form-row">
+      <div class="form-group"><label>วันที่</label><input type="date" id="cl-date"></div>
+      <div class="form-group"><label>เลขที่ใบสั่งงาน</label><input id="cl-orderNo" placeholder="ORD-001"></div>
+    </div>
+    <div class="form-group"><label>ชื่อลูกค้า</label><input id="cl-customer" placeholder="ชื่อลูกค้า"></div>
+    <div class="form-group"><label>สาเหตุ</label><textarea id="cl-reason" rows="2" placeholder="สาเหตุการเคลม..."></textarea></div>
+    <div class="form-row">
+      <div class="form-group"><label>ยอดเคลม (บาท)</label><input type="number" id="cl-amount" placeholder="0"></div>
+      <div class="form-group"><label>สถานะ</label>
+        <select id="cl-status">
+          <option value="open">เปิดอยู่</option>
+          <option value="resolved">แก้ไขแล้ว</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeClaimModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="saveClaim()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTER MODAL -->
+<div id="regModal" class="overlay" hidden>
+  <div class="modal" style="max-width:400px">
+    <h3>สมัครใช้งาน</h3>
+    <div id="regAlert"></div>
+    <div class="form-group"><label>อีเมล <span class="req">*</span></label><input type="email" id="reg-email" placeholder="your@email.com"></div>
+    <div class="form-group"><label>รหัสผ่าน (อย่างน้อย 6 ตัว) <span class="req">*</span></label><input type="password" id="reg-pass" placeholder="รหัสผ่าน"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="showReg(false)">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="doRegister()">สมัคร</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey:            "AIzaSyAE6q-VCeX-EamZeLVnjNsGuPYOcD1j5eo",
+  authDomain:        "ad-d27d6.firebaseapp.com",
+  projectId:         "ad-d27d6",
+  storageBucket:     "ad-d27d6.firebasestorage.app",
+  messagingSenderId: "216195920377",
+  appId:             "1:216195920377:web:86f16bff17f147648f4d28"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+let uid = null;
+let orders = [], cash = [], claims = [];
+let activeTab = 'dashboard';
+let filter = 'today';
+let customDate = null;
+let orderFilter = 'all';
+let editOrderId = null;
+
+// ─── Auth ───────────────────────────────────────────
+auth.onAuthStateChanged(u => {
+  if (u) {
+    uid = u.uid;
+    document.getElementById('loginView').hidden = true;
+    document.getElementById('appView').hidden = false;
+    document.getElementById('userEmailChip').textContent = u.email;
+    listenData();
+  } else {
+    uid = null;
+    document.getElementById('loginView').hidden = false;
+    document.getElementById('appView').hidden = true;
+  }
+});
+
+async function login() {
+  const e = v('loginEmail'), p = v('loginPass');
+  if (!e || !p) return;
+  try { await auth.signInWithEmailAndPassword(e, p); }
+  catch(err) { showAlert('loginAlert', authErr(err.code), true); }
+}
+
+async function doRegister() {
+  const e = v('reg-email'), p = v('reg-pass');
+  if (!e || !p) return;
+  try { await auth.createUserWithEmailAndPassword(e, p); showReg(false); }
+  catch(err) { showAlert('regAlert', authErr(err.code), true); }
+}
+
+function doLogout() { auth.signOut(); }
+function showReg(show) { document.getElementById('regModal').hidden = !show; }
+
+function authErr(code) {
+  return {
+    'auth/user-not-found':'ไม่พบบัญชีนี้',
+    'auth/wrong-password':'รหัสผ่านไม่ถูกต้อง',
+    'auth/email-already-in-use':'อีเมลนี้ถูกใช้แล้ว',
+    'auth/weak-password':'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร',
+    'auth/invalid-email':'รูปแบบอีเมลไม่ถูกต้อง',
+    'auth/invalid-credential':'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+    'auth/too-many-requests':'ลองใหม่อีกครั้งในภายหลัง'
+  }[code] || 'เกิดข้อผิดพลาด: ' + code;
+}
+
+// ─── Navigation ─────────────────────────────────────
+const TABS = ['dashboard','orders','cash','claims','history'];
+function goTab(tab) {
+  activeTab = tab;
+  TABS.forEach((t,i) => {
+    document.getElementById('tab'+cap(t)).hidden = t !== tab;
+    document.querySelectorAll('.nav-btn')[i].classList.toggle('active', t === tab);
+  });
+  if (tab==='orders')  renderOrders();
+  if (tab==='cash')    renderCash();
+  if (tab==='claims')  renderClaims();
+  if (tab==='history') renderHistory();
+  if (tab==='dashboard') renderDashboard();
+}
+
+// ─── Real-time data ──────────────────────────────────
+function listenData() {
+  const base = () => db.collection('users').doc(uid);
+  base().collection('orders').orderBy('createdAt','desc').onSnapshot(s => {
+    orders = s.docs.map(d => ({id:d.id,...d.data()}));
+    refreshView();
+  });
+  base().collection('cash').orderBy('date','desc').onSnapshot(s => {
+    cash = s.docs.map(d => ({id:d.id,...d.data()}));
+    if (activeTab==='cash') renderCash();
+    if (activeTab==='history') renderHistory();
+  });
+  base().collection('claims').orderBy('date','desc').onSnapshot(s => {
+    claims = s.docs.map(d => ({id:d.id,...d.data()}));
+    if (activeTab==='claims') renderClaims();
+    if (activeTab==='history') renderHistory();
+    if (activeTab==='dashboard') renderDashboard();
+  });
+}
+
+function refreshView() {
+  if (activeTab==='dashboard') renderDashboard();
+  if (activeTab==='orders') renderOrders();
+  if (activeTab==='history') renderHistory();
+}
+
+// ─── Date filter ─────────────────────────────────────
+function setFilter(type, val) {
+  filter = type; customDate = val || null;
+  ['today','7days','month'].forEach(k => {
+    document.getElementById('fb-'+k)?.classList.toggle('active', type===k);
+  });
+  renderDashboard();
+}
+
+function getRange() {
+  const today = toDateStr(new Date());
+  if (filter==='today')  return {s:today, e:today};
+  if (filter==='7days')  { const d=new Date(); d.setDate(d.getDate()-6); return {s:toDateStr(d), e:today}; }
+  if (filter==='month')  { const d=new Date(); return {s:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`, e:today}; }
+  if (filter==='custom' && customDate) return {s:customDate, e:customDate};
+  return {s:today, e:today};
+}
+function inRange(date, r) { return date >= r.s && date <= r.e; }
+
+// ─── Due date helpers ────────────────────────────────
+function daysUntilDue(dueDate) {
+  if (!dueDate) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const due = new Date(dueDate+'T00:00:00');
+  return Math.round((due - today) / 86400000);
+}
+
+function dueBadge(o) {
+  if (o.paymentStatus === 'paid') return '';
+  const d = daysUntilDue(o.dueDate);
+  if (d === null) return '';
+  if (d < 0)  return ` <span class="badge badge-overdue">เกินกำหนด ${Math.abs(d)} วัน</span>`;
+  if (d === 0) return ` <span class="badge badge-overdue">ครบกำหนดวันนี้</span>`;
+  if (d <= 3)  return ` <span class="badge badge-warn">อีก ${d} วัน</span>`;
+  return '';
+}
+
+// ─── Dashboard ───────────────────────────────────────
+function renderDashboard() {
+  const r = getRange();
+  const filtered = orders.filter(o => inRange(o.date||'', r));
+  const revenue   = filtered.filter(o=>o.paymentStatus==='paid').reduce((s,o)=>s+(o.amount||0),0);
+  const pending   = orders.filter(o=>o.status!=='done');
+  const unpaid    = orders.filter(o=>o.paymentStatus==='unpaid').reduce((s,o)=>s+(o.amount||0),0);
+  const depositAmt= orders.filter(o=>o.paymentStatus==='deposit').reduce((s,o)=>s+(o.depositAmount||0),0);
+  const clmsF     = claims.filter(c=>inRange(c.date||'',r));
+  const claimRate = filtered.length ? (clmsF.length/filtered.length*100).toFixed(1)+'%' : '0.0%';
+  const label = {today:'วันนี้','7days':'7 วันล่าสุด',month:'เดือนนี้',custom:customDate?fmtThai(customDate):''}[filter];
+
+  set('ds-jobLabel',`งาน (${label})`); set('ds-revLabel',`รายได้ (${label})`);
+  set('ds-jobs',filtered.length); set('ds-revenue','฿'+revenue.toLocaleString());
+  set('ds-deposit','฿'+depositAmt.toLocaleString()); set('ds-claim',claimRate);
+  set('ds-pending',pending.length); set('ds-unpaid','฿'+unpaid.toLocaleString());
+  set('ds-listLabel',`งานที่เกี่ยวข้องกับ${label}`);
+
+  // Due soon alert
+  const dueSoon = orders.filter(o => o.paymentStatus !== 'paid' && daysUntilDue(o.dueDate) !== null && daysUntilDue(o.dueDate) <= 3);
+  const alertEl = document.getElementById('dueSoonAlert');
+  if (dueSoon.length > 0) {
+    const overdue = dueSoon.filter(o => daysUntilDue(o.dueDate) < 0);
+    const soon    = dueSoon.filter(o => daysUntilDue(o.dueDate) >= 0 && daysUntilDue(o.dueDate) <= 3);
+    let msg = '';
+    if (overdue.length) msg += `⚠️ มี ${overdue.length} งานเกินกำหนดส่งแล้ว `;
+    if (soon.length)    msg += `🔔 มี ${soon.length} งานใกล้ถึงกำหนดส่ง (ภายใน 3 วัน)`;
+    alertEl.innerHTML = `<div class="alert-warn">${msg} — <a style="color:#60c0ff;cursor:pointer" onclick="goTab('orders');filterOrderByBtn('duesoon')">ดูรายการ →</a></div>`;
+  } else {
+    alertEl.innerHTML = '';
+  }
+
+  const el = document.getElementById('ds-list');
+  el.innerHTML = filtered.length ? orderTable(filtered.slice(0,10),false) : `<div class="empty"><div class="icon">📋</div>ไม่มีงานใน${label}</div>`;
+
+  renderSourceChart();
+  renderPaymentChart();
+}
+
+// ─── Charts ──────────────────────────────────────────
+let _sourceChart = null;
+let _paymentChart = null;
+
+const CHART_COLORS = ['#60c0ff','#4ade80','#facc15','#f87171','#a78bfa','#fb923c','#34d399','#e879f9'];
+
+function buildDonut(canvasId, legendId, labels, data, chartRef) {
+  const ctx = document.getElementById(canvasId)?.getContext('2d');
+  if (!ctx) return chartRef;
+  const total = data.reduce((s,v)=>s+v,0);
+  if (chartRef) { chartRef.destroy(); }
+  if (total === 0) {
+    ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    document.getElementById(legendId).innerHTML = '<div style="color:#555;font-size:0.8rem;text-align:center;padding:20px 0">ยังไม่มีข้อมูล</div>';
+    return null;
+  }
+  const chart = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: CHART_COLORS.slice(0,data.length), borderWidth: 0, hoverOffset: 6 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '68%',
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} งาน (${(ctx.raw/total*100).toFixed(1)}%)` }
+      }}
+    }
+  });
+  const legendEl = document.getElementById(legendId);
+  legendEl.innerHTML = labels.map((l,i) =>
+    `<div class="legend-item"><span class="legend-dot" style="background:${CHART_COLORS[i]}"></span>${l}<span class="legend-pct">${data[i]} (${(data[i]/total*100).toFixed(0)}%)</span></div>`
+  ).join('');
+  return chart;
+}
+
+function renderSourceChart() {
+  const counts = {};
+  orders.forEach(o => {
+    const key = sourceLabel(o.orderSource, o.orderSourceOther) || 'ไม่ระบุ';
+    counts[key] = (counts[key]||0) + 1;
+  });
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  _sourceChart = buildDonut('sourceChart','sourceLegend', sorted.map(e=>e[0]), sorted.map(e=>e[1]), _sourceChart);
+}
+
+function renderPaymentChart() {
+  const map = { paid:'ชำระแล้ว', unpaid:'ยังไม่ชำระ', deposit:'มัดจำแล้ว' };
+  const counts = {};
+  orders.forEach(o => {
+    const key = map[o.paymentStatus] || o.paymentStatus || 'ไม่ระบุ';
+    counts[key] = (counts[key]||0) + 1;
+  });
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  _paymentChart = buildDonut('paymentChart','paymentLegend', sorted.map(e=>e[0]), sorted.map(e=>e[1]), _paymentChart);
+}
+
+// ─── Orders ──────────────────────────────────────────
+function filterOrder(type, btn) {
+  orderFilter = type;
+  document.querySelectorAll('.stab').forEach(b=>b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderOrders();
+}
+
+function filterOrderByBtn(type) {
+  orderFilter = type;
+  document.querySelectorAll('.stab').forEach((b,i)=>{
+    b.classList.toggle('active', ['all','pending','done','unpaid','duesoon'][i] === type);
+  });
+  renderOrders();
+}
+
+function renderOrders() {
+  const q = (document.getElementById('orderSearch')?.value||'').toLowerCase().trim();
+  let list = [...orders];
+
+  if (orderFilter==='pending')  list = list.filter(o=>o.status!=='done');
+  if (orderFilter==='done')     list = list.filter(o=>o.status==='done');
+  if (orderFilter==='unpaid')   list = list.filter(o=>o.paymentStatus==='unpaid'||o.paymentStatus==='deposit');
+  if (orderFilter==='duesoon')  list = list.filter(o=>o.paymentStatus!=='paid' && daysUntilDue(o.dueDate)!==null && daysUntilDue(o.dueDate)<=3);
+
+  if (q) list = list.filter(o =>
+    (o.customer||'').toLowerCase().includes(q) ||
+    (o.orderNumber||'').toLowerCase().includes(q) ||
+    (o.description||'').toLowerCase().includes(q)
+  );
+
+  const el = document.getElementById('orderList');
+  el.innerHTML = list.length ? orderTable(list,true) : `<div class="empty"><div class="icon">📋</div>ไม่มีข้อมูล</div>`;
+}
+
+function orderTable(list, actions) {
+  return `<table><thead><tr><th>เลขที่</th><th>ลูกค้า</th><th>รายละเอียด</th><th>รับงานจาก</th><th>กำหนดส่ง</th><th>ยอดรวม</th><th>มัดจำ</th><th>คงเหลือ</th><th>ชำระ</th><th>ช่องทางชำระ</th>${actions?'<th></th>':''}</tr></thead>
+    <tbody>${list.map(o=>{
+      const days = daysUntilDue(o.dueDate);
+      const rowClass = (o.paymentStatus!=='paid' && days!==null) ? (days<0?'overdue':days<=3?'due-soon':'') : '';
+      const isDeposit = o.paymentStatus === 'deposit';
+      const depAmt = isDeposit ? (o.depositAmount||0) : (o.paymentStatus==='paid' ? (o.amount||0) : 0);
+      const remAmt = isDeposit ? (o.remainingBalance!=null ? o.remainingBalance : Math.max(0,(o.amount||0)-(o.depositAmount||0))) : (o.paymentStatus==='unpaid' ? (o.amount||0) : 0);
+      return `<tr class="${rowClass}">
+        <td>${o.orderNumber||'-'}</td>
+        <td>${o.customer||'-'}</td>
+        <td style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${o.description||'-'}</td>
+        <td>${sourceLabel(o.orderSource, o.orderSourceOther)}</td>
+        <td>${fmtThai(o.dueDate)}${dueBadge(o)}</td>
+        <td>฿${(o.amount||0).toLocaleString()}</td>
+        <td>${isDeposit?`<span style="color:#facc15">฿${depAmt.toLocaleString()}</span>`:'-'}</td>
+        <td>${isDeposit?`<span style="color:#f87171">฿${remAmt.toLocaleString()}</span>`:(o.paymentStatus==='unpaid'?`<span style="color:#f87171">฿${(o.amount||0).toLocaleString()}</span>`:'-')}</td>
+        <td>${payBadge(o.paymentStatus)}</td>
+        <td>${channelLabel(o.paymentChannel)}</td>
+        ${actions?`<td style="white-space:nowrap"><button class="action-btn edit" onclick="openOrderModal('${o.id}')">แก้ไข</button> <button class="action-btn del" onclick="delOrder('${o.id}')">ลบ</button></td>`:''}
+      </tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+function channelLabel(ch) {
+  return {cash:'💵 เงินสด', transfer:'🏦 โอนเงิน', cheque:'📄 เช็ค', other:'อื่นๆ'}[ch] || '—';
+}
+
+// ─── Order form ──────────────────────────────────────
+const SOURCE_LABELS = {
+  facebook:'📘 Facebook', shopee:'🛒 Shopee', walkin:'🏪 หน้าร้าน',
+  phone:'📞 โทร', lineoa:'💬 Line OA', linepersonal:'💚 Line ส่วนตัว', other:'อื่นๆ'
+};
+function sourceLabel(s, other) {
+  if (!s) return '—';
+  if (s === 'other') return other || 'อื่นๆ';
+  return SOURCE_LABELS[s] || s;
+}
+function onSourceChange() {
+  document.getElementById('sourceOtherWrap').hidden = v('f-source') !== 'other';
+}
+
+function onPaymentChange() {
+  const status = v('f-payment');
+  document.getElementById('depositFields').hidden = status !== 'deposit';
+  if (status === 'deposit') calcRemaining();
+  updateAutoCashNote();
+}
+function onChannelChange() {
+  updateAutoCashNote();
+}
+function calcRemaining() {
+  const total = parseFloat(document.getElementById('f-amount')?.value) || 0;
+  const dep   = parseFloat(document.getElementById('f-deposit')?.value) || 0;
+  const rem   = Math.max(0, total - dep);
+  const el = document.getElementById('f-remaining');
+  if (el && dep > 0) el.value = rem;
+}
+function updateAutoCashNote() {
+  const status = v('f-payment');
+  const isCash = v('f-channel') === 'cash';
+  const noteEl = document.getElementById('autoCashNote');
+  if (isCash && status === 'paid')    { noteEl.hidden = false; noteEl.textContent = '✓ จะเพิ่มยอดเต็มเข้ารายรับเงินสดอัตโนมัติ'; }
+  else if (isCash && status === 'deposit') { noteEl.hidden = false; noteEl.textContent = '✓ จะเพิ่มยอดมัดจำเข้ารายรับเงินสดอัตโนมัติ'; }
+  else noteEl.hidden = true;
+}
+
+function openOrderModal(id=null) {
+  editOrderId = id;
+  const today = toDateStr(new Date());
+  document.getElementById('orderModalTitle').textContent = id ? 'แก้ไขใบสั่งงาน' : 'เพิ่มใบสั่งงาน';
+  document.getElementById('f-orderNo').classList.remove('error');
+  document.getElementById('f-customer').classList.remove('error');
+
+  if (id) {
+    const o = orders.find(x=>x.id===id)||{};
+    sv('f-orderNo',o.orderNumber||''); sv('f-customer',o.customer||''); sv('f-desc',o.description||'');
+    sv('f-date',o.date||today); sv('f-due',o.dueDate||''); sv('f-amount',o.amount||'');
+    sv('f-payment',o.paymentStatus||'unpaid'); sv('f-channel',o.paymentChannel||'');
+    sv('f-deposit',o.depositAmount||''); sv('f-remaining',o.remainingBalance!=null?o.remainingBalance:'');
+    sv('f-source',o.orderSource||''); sv('f-sourceOther',o.orderSourceOther||'');
+    sv('f-note',o.note||'');
+  } else {
+    ['f-orderNo','f-customer','f-desc','f-due','f-note','f-deposit','f-remaining','f-sourceOther'].forEach(i=>sv(i,''));
+    sv('f-date',today); sv('f-amount',''); sv('f-payment','unpaid'); sv('f-channel',''); sv('f-source','');
+  }
+  document.getElementById('depositFields').hidden = v('f-payment') !== 'deposit';
+  document.getElementById('sourceOtherWrap').hidden = v('f-source') !== 'other';
+  updateAutoCashNote();
+  document.getElementById('orderModal').hidden = false;
+}
+
+function closeOrderModal() { document.getElementById('orderModal').hidden = true; }
+
+async function saveOrder() {
+  const orderNo  = v('f-orderNo');
+  const customer = v('f-customer');
+  let valid = true;
+  if (!orderNo)  { document.getElementById('f-orderNo').classList.add('error');  valid=false; }
+  if (!customer) { document.getElementById('f-customer').classList.add('error'); valid=false; }
+  if (!valid) { alert('กรุณากรอกข้อมูลที่จำเป็น (เลขที่ใบสั่งงาน และ ชื่อลูกค้า)'); return; }
+
+  const payStatus    = v('f-payment');
+  const isPaid       = payStatus === 'paid';
+  const isDeposit    = payStatus === 'deposit';
+  const isCash       = v('f-channel') === 'cash';
+  const amount       = parseFloat(v('f-amount')) || 0;
+  const depositAmt   = isDeposit ? (parseFloat(v('f-deposit')) || 0) : 0;
+  const remainingAmt = isDeposit ? (v('f-remaining') !== '' ? parseFloat(v('f-remaining')) : Math.max(0, amount - depositAmt)) : 0;
+
+  const data = {
+    orderNumber:      orderNo,
+    customer,
+    description:      v('f-desc'),
+    orderSource:      v('f-source'),
+    orderSourceOther: v('f-sourceOther'),
+    date:             v('f-date'),
+    dueDate:          v('f-due'),
+    amount,
+    depositAmount:    depositAmt,
+    remainingBalance: isDeposit ? remainingAmt : 0,
+    status:           isPaid ? 'done' : 'pending',
+    paymentStatus:    payStatus,
+    paymentChannel:   v('f-channel'),
+    note:             v('f-note'),
+    updatedAt:        firebase.firestore.FieldValue.serverTimestamp()
+  };
+
+  const col = db.collection('users').doc(uid).collection('orders');
+  let orderId = editOrderId;
+
+  if (editOrderId) {
+    await col.doc(editOrderId).update(data);
+  } else {
+    data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+    const ref = await col.add(data);
+    orderId = ref.id;
+  }
+
+  // Auto-add cash income if paid by cash
+  if (isCash) {
+    const cashAmt = isPaid ? amount : (isDeposit ? depositAmt : 0);
+    if (cashAmt > 0) {
+      const label = isDeposit ? 'มัดจำ' : 'ชำระเต็มจำนวน';
+      const existingKey = `${orderId}_${payStatus}`;
+      const alreadyExists = cash.find(c => c.orderId === existingKey);
+      if (!alreadyExists) {
+        await db.collection('users').doc(uid).collection('cash').add({
+          date:      v('f-date'),
+          type:      'income',
+          amount:    cashAmt,
+          note:      `รับเงินสด (${label}) — ${customer} #${orderNo}`,
+          orderId:   existingKey,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
+    }
+  }
+
+  closeOrderModal();
+}
+
+async function delOrder(id) {
+  if (!confirm('ต้องการลบใบสั่งงานนี้?')) return;
+  await db.collection('users').doc(uid).collection('orders').doc(id).delete();
+}
+
+// ─── Cash ────────────────────────────────────────────
+function renderCash() {
+  const inc = cash.filter(c=>c.type==='income').reduce((s,c)=>s+(c.amount||0),0);
+  const exp = cash.filter(c=>c.type==='expense').reduce((s,c)=>s+(c.amount||0),0);
+  const bal = inc - exp;
+  set('cash-in','฿'+inc.toLocaleString()); set('cash-out','฿'+exp.toLocaleString());
+  const be = document.getElementById('cash-bal');
+  be.textContent = '฿'+bal.toLocaleString();
+  be.style.color = bal>=0?'#4ade80':'#f87171';
+  const el = document.getElementById('cashList');
+  el.innerHTML = cash.length
+    ? `<table><thead><tr><th>วันที่</th><th>ประเภท</th><th>จำนวนเงิน</th><th>หมายเหตุ</th><th></th></tr></thead>
+       <tbody>${cash.map(c=>`<tr>
+         <td>${fmtThai(c.date)}</td>
+         <td class="${c.type==='income'?'type-in':'type-out'}">${c.type==='income'?'▲ รายรับ':'▼ รายจ่าย'}</td>
+         <td class="${c.type==='income'?'type-in':'type-out'}">฿${(c.amount||0).toLocaleString()}</td>
+         <td>${c.note||'-'}${c.orderId?` <span style="font-size:0.7rem;color:#888">(อัตโนมัติ)</span>`:''}</td>
+         <td><button class="action-btn del" onclick="delCash('${c.id}')">ลบ</button></td>
+       </tr>`).join('')}</tbody></table>`
+    : `<div class="empty"><div class="icon">💰</div>ยังไม่มีรายการเงินสด</div>`;
+}
+
+function openCashModal() {
+  sv('cf-date',toDateStr(new Date())); sv('cf-type','income'); sv('cf-amount',''); sv('cf-note','');
+  document.getElementById('cashModal').hidden = false;
+}
+function closeCashModal() { document.getElementById('cashModal').hidden = true; }
+
+async function saveCash() {
+  if (!v('cf-amount')) { alert('กรุณาใส่จำนวนเงิน'); return; }
+  await db.collection('users').doc(uid).collection('cash').add({
+    date:v('cf-date'), type:v('cf-type'), amount:parseFloat(v('cf-amount'))||0,
+    note:v('cf-note'), createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+  closeCashModal();
+}
+
+async function delCash(id) {
+  if (!confirm('ต้องการลบรายการนี้?')) return;
+  await db.collection('users').doc(uid).collection('cash').doc(id).delete();
+}
+
+// ─── Claims ──────────────────────────────────────────
+function renderClaims() {
+  const el = document.getElementById('claimList');
+  el.innerHTML = claims.length
+    ? `<table><thead><tr><th>วันที่</th><th>เลขที่ใบสั่งงาน</th><th>ลูกค้า</th><th>สาเหตุ</th><th>ยอดเคลม</th><th>สถานะ</th><th></th></tr></thead>
+       <tbody>${claims.map(c=>`<tr>
+         <td>${fmtThai(c.date)}</td><td>${c.orderNumber||'-'}</td><td>${c.customer||'-'}</td>
+         <td>${c.reason||'-'}</td><td>฿${(c.amount||0).toLocaleString()}</td>
+         <td>${c.status==='resolved'?'<span class="badge badge-resolved">แก้ไขแล้ว</span>':'<span class="badge badge-open">เปิดอยู่</span>'}</td>
+         <td style="white-space:nowrap">
+           ${c.status==='open'?`<button class="action-btn resolve" onclick="resolveClaim('${c.id}')">✓ แก้ไขแล้ว</button>`:''}
+           <button class="action-btn del" onclick="delClaim('${c.id}')">ลบ</button>
+         </td>
+       </tr>`).join('')}</tbody></table>`
+    : `<div class="empty"><div class="icon">📝</div>ยังไม่มีรายการเคลม</div>`;
+}
+
+function openClaimModal() {
+  sv('cl-date',toDateStr(new Date())); ['cl-orderNo','cl-customer','cl-reason'].forEach(i=>sv(i,''));
+  sv('cl-amount',''); sv('cl-status','open');
+  document.getElementById('claimModal').hidden = false;
+}
+function closeClaimModal() { document.getElementById('claimModal').hidden = true; }
+
+async function saveClaim() {
+  await db.collection('users').doc(uid).collection('claims').add({
+    date:v('cl-date'), orderNumber:v('cl-orderNo'), customer:v('cl-customer'),
+    reason:v('cl-reason'), amount:parseFloat(v('cl-amount'))||0,
+    status:v('cl-status'), createdAt:firebase.firestore.FieldValue.serverTimestamp()
+  });
+  closeClaimModal();
+}
+
+async function resolveClaim(id) {
+  await db.collection('users').doc(uid).collection('claims').doc(id).update({status:'resolved'});
+}
+
+async function delClaim(id) {
+  if (!confirm('ต้องการลบรายการนี้?')) return;
+  await db.collection('users').doc(uid).collection('claims').doc(id).delete();
+}
+
+// ─── History ─────────────────────────────────────────
+function renderHistory() {
+  const combined = [
+    ...orders.map(o=>({date:o.date,type:'ใบสั่งงาน',detail:`#${o.orderNumber||'-'} ${o.customer||''}`,amount:o.amount,badge:payBadge(o.paymentStatus)})),
+    ...cash.map(c=>({date:c.date,type:'เงินสด',detail:c.note||'-',amount:c.amount,badge:c.type==='income'?'<span class="type-in">รายรับ</span>':'<span class="type-out">รายจ่าย</span>'})),
+    ...claims.map(c=>({date:c.date,type:'เคลม',detail:`${c.customer||''} — ${c.reason||''}`,amount:c.amount,badge:c.status==='resolved'?'<span class="badge badge-resolved">แก้ไขแล้ว</span>':'<span class="badge badge-open">เปิดอยู่</span>'})),
+  ].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const el = document.getElementById('historyList');
+  el.innerHTML = combined.length
+    ? `<table><thead><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>ยอดเงิน</th><th>สถานะ</th></tr></thead>
+       <tbody>${combined.map(h=>`<tr>
+         <td>${fmtThai(h.date)}</td><td>${h.type}</td>
+         <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.detail}</td>
+         <td>฿${(h.amount||0).toLocaleString()}</td><td>${h.badge}</td>
+       </tr>`).join('')}</tbody></table>`
+    : `<div class="empty"><div class="icon">🕐</div>ยังไม่มีประวัติ</div>`;
+}
+
+// ─── Export CSV ──────────────────────────────────────
+function exportOrders() {
+  const rows = [['เลขที่','ลูกค้า','รายละเอียด','รับงานจาก','วันรับงาน','กำหนดส่ง','ยอดรวม','มัดจำ','คงเหลือ','การชำระ','ช่องทางชำระ','หมายเหตุ']];
+  orders.forEach(o => rows.push([
+    o.orderNumber||'', o.customer||'', o.description||'',
+    sourceLabel(o.orderSource, o.orderSourceOther),
+    o.date||'', o.dueDate||'', o.amount||0,
+    o.depositAmount||0, o.remainingBalance||0,
+    {paid:'ชำระแล้ว',unpaid:'ยังไม่ชำระ',deposit:'มัดจำแล้ว'}[o.paymentStatus]||o.paymentStatus||'',
+    channelLabel(o.paymentChannel), o.note||''
+  ]));
+  downloadCSV(rows, 'ใบสั่งงาน.csv');
+}
+
+function exportHistory() {
+  const rows = [['วันที่','ประเภท','รายละเอียด','ยอดเงิน','สถานะ']];
+  const combined = [
+    ...orders.map(o=>({date:o.date,type:'ใบสั่งงาน',detail:`#${o.orderNumber||''} ${o.customer||''}`,amount:o.amount,status:o.paymentStatus==='paid'?'ชำระแล้ว':'ค้างชำระ'})),
+    ...cash.map(c=>({date:c.date,type:'เงินสด',detail:c.note||'',amount:c.amount,status:c.type==='income'?'รายรับ':'รายจ่าย'})),
+    ...claims.map(c=>({date:c.date,type:'เคลม',detail:`${c.customer||''} — ${c.reason||''}`,amount:c.amount,status:c.status==='resolved'?'แก้ไขแล้ว':'เปิดอยู่'})),
+  ].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  combined.forEach(h=>rows.push([h.date,h.type,h.detail,h.amount,h.status]));
+  downloadCSV(rows, 'ประวัติ.csv');
+}
+
+function downloadCSV(rows, filename) {
+  const bom = '﻿';
+  const csv = bom + rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download = filename;
+  a.click();
+}
+
+// ─── Helpers ─────────────────────────────────────────
+const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function fmtThai(str) {
+  if (!str) return '—';
+  const d = new Date(str+'T00:00:00');
+  if (isNaN(d)) return str;
+  return `${d.getDate()} ${TH_M[d.getMonth()]} ${d.getFullYear()+543}`;
+}
+function toDateStr(d) { return d.toISOString().split('T')[0]; }
+function cap(s) { return s.charAt(0).toUpperCase()+s.slice(1); }
+function v(id) { return document.getElementById(id)?.value?.trim()||''; }
+function sv(id,val) { const el=document.getElementById(id); if(el) el.value=val; }
+function set(id,val) { const el=document.getElementById(id); if(el) el.textContent=val; }
+function showAlert(id,msg,err) {
+  const el=document.getElementById(id);
+  if(el) el.innerHTML=`<div class="alert ${err?'alert-err':'alert-ok'}">${msg}</div>`;
+}
+function payBadge(s) {
+  return {
+    paid:    '<span class="badge badge-paid">ชำระแล้ว</span>',
+    unpaid:  '<span class="badge badge-unpaid">ค้างชำระ</span>',
+    deposit: '<span class="badge badge-pending">มัดจำแล้ว</span>'
+  }[s] || s || '—';
+}
+</script>
+</body>
+</html>
